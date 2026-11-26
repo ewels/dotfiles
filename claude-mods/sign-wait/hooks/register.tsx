@@ -27,9 +27,32 @@ function describe(b: SignBlock) {
     : `1Password blocked a git ${b.kind}`
 }
 
-// ponytail: checks every commit not on any remote, not just the pushed refspec; parse the refspec if pushing other branches matters
+// Commits the push would send. `--not --remotes` alone misreads branches whose remote is a bare URL
+// (gh pr checkout from a fork): no remote-tracking ref exists, so the whole PR history looks unpushed.
+async function pushBase($: EngineInterface, dir: string) {
+  const git = (args: string[]) => $.process.run(['git', ...args], { cwd: dir })
+  const out = async (args: string[]) => {
+    const r = await git(args)
+    return r.exitCode === 0 ? r.stdout.trim() : ''
+  }
+  if (await out(['rev-parse', '--verify', '-q', '@{push}'])) return '@{push}'
+  const branch = await out(['symbolic-ref', '--short', 'HEAD'])
+  if (!branch) return null
+  const remote =
+    (await out(['config', `branch.${branch}.pushremote`])) ||
+    (await out(['config', 'remote.pushDefault'])) ||
+    (await out(['config', `branch.${branch}.remote`]))
+  if (!remote.includes(':') && !remote.startsWith('/')) return null
+  const ref = (await out(['config', `branch.${branch}.merge`])) || `refs/heads/${branch}`
+  const sha = (await out(['ls-remote', remote, ref])).split(/\s/)[0]
+  return sha && (await git(['cat-file', '-e', `${sha}^{commit}`])).exitCode === 0 ? sha : null
+}
+
+// ponytail: falls back to every commit not on any remote when the push target can't be resolved
 async function unsignedCommits($: EngineInterface, dir: string) {
-  const log = await $.process.run(['git', 'log', '--reverse', '--format=%h %G?', 'HEAD', '--not', '--remotes'], { cwd: dir })
+  const base = await pushBase($, dir)
+  const range = base ? [`${base}..HEAD`] : ['HEAD', '--not', '--remotes']
+  const log = await $.process.run(['git', 'log', '--reverse', '--format=%h %G?', ...range], { cwd: dir })
   if (log.exitCode !== 0) return []
   return log.stdout.split('\n').filter(l => l.endsWith(' N')).map(l => l.slice(0, -2))
 }

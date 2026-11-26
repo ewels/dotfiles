@@ -88,3 +88,34 @@ test('an unsigned commit chained with a push in one command is refused', async (
   const ran = await $.tool.call({ tool: 'Bash', command: 'git -c commit.gpgsign=false commit -m x && git push' })
   expect(ran.deny).toContain('separate commands')
 })
+
+test('a branch from gh pr checkout only checks commits the fork does not have yet', async ($, on) => {
+  mock.clock(on, { now: 1_000 })
+  mock.env(on, { HOME: '/Users/me' })
+  const pushes: string[] = []
+  const FORK = 'git@github.com:someone/repo.git'
+  const ok = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } })
+  const fail = { value: { exitCode: 1, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  on('ui.toast', () => ({ value: undefined }))
+  on('session.cwd', () => ({ value: '/repo' }))
+  on('process.run', ($, e) => {
+    const args = e.argv.slice(1).join(' ')
+    if (args.startsWith('rev-parse')) return fail
+    if (args.startsWith('symbolic-ref')) return ok('fork-branch\n')
+    if (args === 'config branch.fork-branch.remote') return ok(`${FORK}\n`)
+    if (args === 'config branch.fork-branch.merge') return ok('refs/heads/fork-branch\n')
+    if (args.startsWith('config')) return fail
+    if (args.startsWith(`ls-remote ${FORK}`)) return ok('abc1234\trefs/heads/fork-branch\n')
+    if (args.startsWith('cat-file')) return ok('')
+    if (args.startsWith('log')) return ok(args.includes('abc1234..HEAD') ? 'fff6666 G\n' : 'bbb2222 N\nfff6666 G\n')
+    return fail
+  })
+  on('tool.call', ($, e) => {
+    if (e.tool === 'Bash') pushes.push(e.command)
+    return { result: { stdout: '', stderr: '', interrupted: false }, text: '' }
+  })
+
+  const ran = await $.tool.call({ tool: 'Bash', command: 'git push' })
+  expect(ran.deny).toBeUndefined()
+  expect(pushes).toEqual(['git push'])
+})
