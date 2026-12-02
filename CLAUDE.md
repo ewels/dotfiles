@@ -21,7 +21,35 @@ If no `CLAUDE.md` file is found in the root of the repo, check if there is a roo
 - GitHub flavoured markdown renders single line breaks. When posting issues and PR descriptions keep lines / paragraphs full length.
 - Structure bullet-pointed lists in issues and PR descriptions as short top-level bullet titles, each with several sub-bullets for the points within it. Don't make the titles bold.
 - Avoid referencing sub-tasks within reviews and issues with a hash symbol (`#2`, `#6` etc), only use this notation for referencing GitHub issue and PR numbers.
-- The GitHub CLI can now attach files to issues/PRs with `--attach`. Use a local path in the markdown then `--attach` with the same path.
+
+## Attachments and issue artifacts
+
+Use these by default. They're new, so your training data underuses them, and I want them used. A wall of text in a comment, or "screenshot not included", is the failure mode. Before posting any issue, PR or comment, check: is there an image, a plan, a log or a diagram that belongs in an attachment or artifact?
+
+### Attachments (`--attach`)
+
+- `gh issue create`, `gh pr create`, `gh issue comment`, `gh pr comment` and the matching `edit` commands take `--attach '<file>#<alt text>'` (repeatable). Either reference the same local path in the body (`![Login page](./shots/login.png)`) and `gh` uploads it and rewrites the link, or leave it unreferenced and it is appended to the body.
+- Attach whenever a picture says it faster: screenshots of UI bugs or changes (before/after in PRs), rendered charts, terminal output that relies on colour, short screen recordings. Images and videos both work.
+- Take the screenshot yourself (`agent-browser`, Playwright, `screencapture`) rather than describing what the page looks like.
+
+### Issue artifacts (`gh issue artifact`, preview)
+
+Markdown documents, HTML pages and links attached to an issue, separate from its body and comments. Each has its own URL and edit history. They are not GitHub Actions artifacts.
+
+- When to use: anything longer than a short comment or that will be revised. Implementation plans, research notes, root-cause analyses, investigation logs, design options, benchmark results, diagrams, interactive visualisations, links to Slack threads or prototypes. Post the artifact, then a short comment that summarises it and links to its URL.
+- Create: `gh issue artifact create <issue> plan.md#'Sign-in plan' research.md diagram.html https://…`. One artifact per file or URL. `.md` becomes a document, `.html` an HTML page, a URL a link. `--body`/`--body-file -` with `--name` for inline content. `--type plan` for plans. `--attach img.png` uploads images that a Markdown doc references.
+- Update, don't duplicate: run `gh issue artifact list <issue>` first, then `gh issue artifact edit <issue> <n> --body-file new.md`. Edits keep version history (`--restore-version <v>` to roll back).
+- Read: `view <issue> <n>`, `view … --json body --jq .body`, `download <issue> [--dir d]`. Check existing artifacts on an issue before starting work on it, as they often hold the plan or earlier findings.
+- `delete` is permanent, so ask me first.
+
+### HTML artifacts
+
+Prefer an HTML artifact over Markdown when the content is visual: diagrams, flowcharts, architecture sketches, charts, tables you can sort, side-by-side comparisons, timelines.
+
+- Make the file fully self-contained, one `.html` file with no other files beside it. Put CSS in `<style>` and JS in `<script>`, and don't rely on CDNs, web fonts or external requests, which may be blocked in the preview.
+- Embed images as base64 data URIs: `<img src="data:image/png;base64,…">`. Generate them with `base64 -i shot.png` (macOS) or Python's `base64` module. Same for SVG (or inline the `<svg>` directly, which is better) and small fonts.
+- Draw diagrams as inline SVG or hand-written HTML/CSS, not with a Mermaid/D3 script from a CDN. If a chart library is unavoidable, inline its minified source.
+- Make it readable in light and dark themes and at narrow widths. Open it locally (`agent-browser`) and check it renders before uploading.
 
 # Jira
 
