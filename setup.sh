@@ -205,3 +205,13 @@ extract () {
     echo "'$1' is not a valid file"
   fi
 }
+
+# Copy my Herdr mods into dotfiles to commit them. The live copies stay in ~/.config/herdr-app:
+# Herdr doesn't reload a mod edited through a symlink.
+function herdr-sync(){
+  local src=~/.config/herdr-app/mods dest=~/GitHub/ewels/dotfiles/herdr-mods
+  for mod in "$dest"/*/; do
+    rsync -a --delete --exclude jsconfig.json --exclude gpui-kit.d.ts "$src/$(basename "$mod")/" "$mod"
+  done
+  git -C "$dest" status --short .
+}
