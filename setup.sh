@@ -206,12 +206,16 @@ extract () {
   fi
 }
 
-# Copy my Herdr mods into dotfiles to commit them. The live copies stay in ~/.config/herdr-app:
+# Copy my Herdr mods and layouts into dotfiles to commit them. The live copies stay in ~/.config/herdr-app:
 # Herdr doesn't reload a mod edited through a symlink.
+# Only mods and layouts already in dotfiles are synced: add a new one there first.
 function herdr-sync(){
-  local src=~/.config/herdr-app/mods dest=~/GitHub/ewels/dotfiles/herdr-mods
-  for mod in "$dest"/*/; do
-    rsync -a --delete --exclude jsconfig.json --exclude gpui-kit.d.ts "$src/$(basename "$mod")/" "$mod"
+  local src=~/.config/herdr-app dest=~/GitHub/ewels/dotfiles
+  for mod in "$dest"/herdr-mods/*/; do
+    rsync -a --delete --exclude jsconfig.json --exclude gpui-kit.d.ts "$src/mods/$(basename "$mod")/" "$mod"
   done
-  git -C "$dest" status --short .
+  for layout in "$dest"/herdr-layouts/*.json; do
+    command cp "$src/layouts/$(basename "$layout")" "$layout"
+  done
+  git -C "$dest" status --short herdr-mods herdr-layouts
 }
