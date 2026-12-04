@@ -46,8 +46,8 @@ export function parseWorktrees(out) {
 export function gitExtras(g) {
   const s = (n) => (n === 1 ? "" : "s");
   return [
-    [g.ahead ? `↑${g.ahead}` : "", null],
-    [g.behind ? `↓${g.behind}` : "", null],
+    [g.ahead ? `↑${g.ahead}` : "", "ansi2", null, `${g.ahead} commit${s(g.ahead)} not pushed yet`],
+    [g.behind ? `↓${g.behind}` : "", "ansi1", null, `${g.behind} commit${s(g.behind)} on the remote not pulled yet`],
     [!g.upstream && g.branch !== "(detached)" ? "not pushed" : "", "ansi1", "push"],
     [g.changed ? `${g.changed} file${s(g.changed)} changed` : "", null, "changed"],
     [g.pr, "ansi6", "pr", g.prTitle],
@@ -99,11 +99,11 @@ let pressedBox = null;
 
 function extrasView(t, extras, onClick) {
   return h_flex().gap(5).items_center().children(extras.flatMap(([text, color, key, tip], i) => {
-    let el = div().when(Boolean(color), (el) => el.text_color(t[color])).child(text);
-    if (key && onClick?.[key]) el = el.id(key).cursor_pointer().hover((s) => s.underline())
+    let el = div().id(key ?? `extra-${i}`).when(Boolean(color), (el) => el.text_color(t[color])).child(text);
+    if (key && onClick?.[key]) el = el.cursor_pointer().hover((s) => s.underline())
       .on_mouse_down("left", (e) => { pressedBox = e.bounds ?? null; })
-      .on_click((_e, cx) => { cx.stop_propagation(); onClick[key](pressedBox); })
-      .when(Boolean(tip), (el) => el.tooltip(tip));
+      .on_click((_e, cx) => { cx.stop_propagation(); onClick[key](pressedBox); });
+    if (tip) el = el.tooltip(tip);
     return [...(i ? [div().child("·")] : []), el];
   }));
 }
