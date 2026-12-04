@@ -1,0 +1,5 @@
+{
+  "name": "herdr-subagents",
+  "version": "0.1.0",
+  "description": "Publishes how many subagents this session has running, for Herdr's spaces sidebar"
+}
